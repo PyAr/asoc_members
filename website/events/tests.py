@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core import mail
@@ -430,6 +432,24 @@ class EventViewsTest(TestCase, CustomAssertMethods):
         create_event_set(user)
         create_organizer_set()
         associate_events_organizers()
+
+    def test_event_list_keeps_date_and_actions_columns_unwrapped(self):
+        """Event list dates and actions stay on one line inside a responsive table."""
+        event = Event.objects.filter(name='MyTest01').first()
+        event.start_date = date(2026, 11, 12)
+        event.place = 'Centro Cultural Kirchner, Buenos Aires'
+        event.save()
+
+        self.client.login(username='administrator', password='administrator')
+        response = self.client.get(reverse('event_list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'table-responsive')
+        self.assertContains(response, 'text-nowrap')
+        self.assertContains(response, 'Nov. 12, 2026')
+        self.assertContains(response, 'General')
+        self.assertContains(response, 'Sponsoreos')
+        self.assertContains(response, 'Gastos')
 
     def test_event_detail_redirects_no_associated_organizer(self):
         event = Event.objects.filter(name='MyTest02').first()
