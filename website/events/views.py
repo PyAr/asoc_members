@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
@@ -1158,6 +1160,7 @@ class OrganizerRefundPaymentCreateView(PermissionRequiredMixin, generic.edit.Cre
             cancelled_date__isnull=True,
         ).all()
         context['refunds'] = refunds
+        context['refunds_total'] = sum((refund.amount for refund in refunds), Decimal('0.00'))
         context['go_to'] = go_to
         return context
 
