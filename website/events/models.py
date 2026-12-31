@@ -683,7 +683,7 @@ class Provider(SaveReversionMixin, AuditUserTime):
     @property
     def account_type_name(self):
         """Return the *name* of the account type."""
-        return dict(self.ACCOUNT_TYPE_CHOICES)[self.account_type]
+        return self.get_account_type_display()
 
 
 @reversion.register

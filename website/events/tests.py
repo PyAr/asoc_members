@@ -983,6 +983,26 @@ class ProviderExpenseViewsTest(TestCase, CustomAssertMethods):
         self.assertEqual(ProviderExpense.objects.all().count(), provider_expense_count + 1)
         self.assertEqual(response.status_code, 302)
 
+    def test_expense_detail_displays_optional_provider_account(self):
+        expense = create_provider_expense()
+        self.client.force_login(User.objects.get(username='organizer02'))
+
+        for account_type, account_number, expected in (
+            ('', '', ''),
+            (Provider.CC, '123', 'Cuenta corriente 123'),
+            (Provider.CA, '456', 'Caja de ahorros 456'),
+        ):
+            with self.subTest(account_type=account_type):
+                Provider.objects.filter(pk=expense.provider_id).update(
+                    account_type=account_type, account_number=account_number,
+                )
+                response = self.client.get(expense.get_absolute_url())
+                self.assertEqual(response.status_code, 200)
+                self.assertRegex(
+                    response.content.decode(),
+                    rf'<th scope="row">Cuenta</th>\s*<td>\s*{expected}\s*</td>',
+                )
+
     def test_create_provider_expense_forbidden_without_perms(self):
         url = reverse(
             'provider_expense_create',
