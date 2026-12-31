@@ -1046,6 +1046,39 @@ class ProviderExpenseSwitchStateTest(TestCase, CustomAssertMethods):
         self.assertEqual(expense.is_cancelled, False)
 
 
+class OrganizerRefundPaymentTotalTest(TestCase):
+    def setUp(self):
+        create_organizer_set(auto_create_user_set=True)
+        self.event = create_event_set(User.objects.get(username='administrator'))
+        self.organizer = Organizer.objects.get(user__username='organizer01')
+        self.url = reverse('organizer_refund_payment_create', args=[self.organizer.pk])
+        self.client.force_login(User.objects.get(username='administrator'))
+
+    def test_total_includes_only_listed_refunds(self):
+        def refund(amount, **kwargs):
+            return OrganizerRefund.objects.create(
+                organizer=kwargs.pop('organizer', self.organizer),
+                event=self.event, invoice_type='A', invoice_date=timezone.now().date(),
+                amount=amount, **kwargs,
+            )
+
+        first = refund('1200.31')
+        second = refund('34.25')
+        refund('100.00', cancelled_date=timezone.now().date())
+        refund('200.00', payment=Payment.objects.create(document='example.pdf'))
+        refund('300.00', organizer=Organizer.objects.get(user__username='organizer02'))
+
+        response = self.client.get(self.url)
+        self.assertContains(response, '$1,234.56')
+        self.assertEqual(set(response.context['refunds']), {first, second})
+        self.assertContains(response, 'type="checkbox" name="refunds"', count=2)
+
+    def test_no_listed_refunds_shows_zero(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'Total pendiente')
+        self.assertContains(response, '$0.00')
+
+
 class OrganizerRefundSwitchStateTest(TestCase, CustomAssertMethods):
     def setUp(self):
         create_organizer_set(auto_create_user_set=True)
